@@ -202,7 +202,7 @@
 
     <div class="grid-2">
       <div>
-        <label>Transport / Unloading (₹)</label>
+        <label>Extra Charges (₹)</label>
         <input type="number" id="transportCost" value="0" min="0" oninput="calculate()">
         <small id="transportStatus">Not applicable (no charge entered)</small>
       </div>
@@ -219,7 +219,7 @@
       <div class="summary-row"><span>Total Area:</span><strong id="outArea">600 sq. ft.</strong></div>
       <div class="summary-row"><span>Breakdown:</span><span id="outMaterial">-</span></div>
       <div class="summary-row"><span>Base Amount:</span><span id="outBase">₹ 0</span></div>
-      <div class="summary-row"><span>Transport:</span><span id="outTransport">₹ 0</span></div>
+      <div class="summary-row"><span>Extra Charges:</span><span id="outTransport">₹ 0</span></div>
       <div class="summary-row"><span>GST:</span><span id="outGst">₹ 0</span></div>
       <div class="summary-row summary-total"><span>Grand Total:</span><span id="outTotal">₹ 0</span></div>
     </div>
@@ -289,7 +289,7 @@
   </table>
   <div style="text-align:right; margin-top:16px">
     <p>Subtotal: <strong id="p-subtotal"></strong></p>
-    <p>Transport / Unloading: <strong id="p-transport"></strong></p>
+    <p>Extra Charges: <strong id="p-transport"></strong></p>
     <p id="op">GST: <strong id="p-gst"></strong></p>
     <h2>Grand Total: <span id="p-total"></span></h2>
   </div>
@@ -677,7 +677,7 @@ function calculate() {
 
   const transportStatus = transport > 0 ? 'Applicable' : 'Not applicable';
   document.getElementById('transportStatus').innerText = transportStatus;
-  if (transport > 0) breakdownRows.push(['Transport & Unloading Charges', 'Lump Sum', '-', transport]);
+  if (transport > 0) breakdownRows.push(['Extra Charges', 'Lump Sum', '-', transport]);
   const subTotal = base + transport;
   const gstAmt = subTotal * gstPct / 100;
   if (gstAmt > 0) breakdownRows.push([`GST (${gstPct}%)`, '-', '-', gstAmt]);
@@ -775,7 +775,7 @@ function shareWhatsApp() {
     `Details: ${calc.materialText}`,
     ...calc.wallPriceLines,
     `Base Amount: ${money(calc.base)}`,
-    ...(calc.transport > 0 ? [`Transport: ${money(calc.transport)}`] : []),
+    ...(calc.transport > 0 ? [`Extra Charges: ${money(calc.transport)}`] : []),
     ...(calc.gstAmt > 0 ? [`GST (${calc.gstPct}%): ${money(calc.gstAmt)}`] : []),
     `*Total Estimate: ${money(calc.grandTotal)}*`
   ];
