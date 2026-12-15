@@ -47,6 +47,8 @@
   .wall-entry-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .wall-entry-header strong { color: var(--primary); }
   .wall-entry .grid-2 > div { min-width: 0; }
+  .wall-custom-rates { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; }
+  .wall-custom-rates p { margin: 0 0 8px; color: #4b5563; font-size: 0.85rem; }
 
   @media print {
     * { color: #111827 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -130,12 +132,13 @@
             <input type="number" class="wall-height" value="6" min="0" step="any" oninput="calculate()">
           </div>
         </div>
+        <div class="wall-custom-rates"></div>
       </div>
     </div>
     <button class="btn btn-outline" type="button" onclick="addWallEntry()">+ Add wall section</button>
 
     <label>Quotation Pricing Mode</label>
-    <select id="pricingMode" onchange="toggleModeFields(); calculate();">
+    <select id="pricingMode" onchange="toggleModeFields(); updateWallEntryRateFields(); calculate();">
       <option value="sqft">Per Sq. Ft. (All Inclusive)</option>
       <option value="rft">Per Running Ft. (All Inclusive)</option>
       <option value="itemized">Itemized (Poles + Slabs + Labour)</option>
@@ -185,7 +188,7 @@
       <div class="grid-2">
         <div>
           <label>Labour Basis</label>
-          <select id="labourBasis" onchange="calculate()">
+          <select id="labourBasis" onchange="updateWallEntryRateFields(); calculate()">
             <option value="sqft">Per Sq. Ft.</option>
             <option value="rft">Per Running Ft.</option>
           </select>
@@ -405,7 +408,9 @@ function initialize() {
   document.getElementById('compDigitalText').value = settings.digitalText || 'Digitally signed';
   document.getElementById('compTerms').value = settings.terms || document.getElementById('compTerms').value;
   document.getElementById('signatureMode').value = 'digital';
+  document.querySelectorAll('#wallEntries .wall-entry').forEach(entry => renderWallRateFields(entry));
   toggleModeFields();
+  updateWallEntryRateFields();
   updateCount();
   calculate();
 }
@@ -450,6 +455,43 @@ function toggleModeFields() {
   });
 }
 
+function renderWallRateFields(entry) {
+  entry.querySelector('.wall-custom-rates').innerHTML = `
+    <p>Optional section-specific rates. Leave blank to use the shared rate.</p>
+    <div class="wall-rate-group wall-rate-fields-sqft hidden">
+      <label>Rate per Sq. Ft. (₹)</label>
+      <input type="number" class="wall-rate-sqft" min="0" step="any" placeholder="Use shared rate" oninput="calculate()">
+    </div>
+    <div class="wall-rate-group wall-rate-fields-rft hidden">
+      <label>Rate per Running Ft. (₹)</label>
+      <input type="number" class="wall-rate-rft" min="0" step="any" placeholder="Use shared rate" oninput="calculate()">
+    </div>
+    <div class="wall-rate-group wall-rate-fields-itemized hidden">
+      <div class="grid-2">
+        <div><label>Rate per Pole (₹)</label><input type="number" class="wall-rate-pole" min="0" step="any" placeholder="Use shared rate" oninput="calculate()"></div>
+        <div><label>Rate per Slab (₹)</label><input type="number" class="wall-rate-slab" min="0" step="any" placeholder="Use shared rate" oninput="calculate()"></div>
+      </div>
+      <label>Erection Labour (₹ per Running Ft)</label>
+      <input type="number" class="wall-rate-item-labour" min="0" step="any" placeholder="Use shared rate" oninput="calculate()">
+    </div>
+    <div class="wall-rate-group wall-rate-fields-labour hidden">
+      <label class="wall-labour-rate-label">Labour Rate (₹)</label>
+      <input type="number" class="wall-rate-labour" min="0" step="any" placeholder="Use shared rate" oninput="calculate()">
+    </div>`;
+}
+
+function updateWallEntryRateFields() {
+  const mode = document.getElementById('pricingMode').value;
+  const basis = document.getElementById('labourBasis').value;
+  document.querySelectorAll('#wallEntries .wall-entry').forEach(entry => {
+    entry.querySelectorAll('.wall-rate-group').forEach(group => {
+      group.classList.toggle('hidden', !group.classList.contains('wall-rate-fields-' + mode));
+    });
+    const labourLabel = entry.querySelector('.wall-labour-rate-label');
+    if (labourLabel) labourLabel.textContent = `Labour Rate (₹ per ${basis === 'sqft' ? 'Sq. Ft.' : 'Running Ft.'})`;
+  });
+}
+
 function addWallEntry(wall = {len: '', hgt: ''}) {
   const container = document.getElementById('wallEntries');
   const entry = document.createElement('div');
@@ -462,8 +504,11 @@ function addWallEntry(wall = {len: '', hgt: ''}) {
     <div class="grid-2">
       <div><label>Length (Running Ft)</label><input type="number" class="wall-length" value="${wall.len}" min="0" step="any" oninput="calculate()"></div>
       <div><label>Height (Ft)</label><input type="number" class="wall-height" value="${wall.hgt}" min="0" step="any" oninput="calculate()"></div>
-    </div>`;
+    </div>
+    <div class="wall-custom-rates"></div>`;
   container.appendChild(entry);
+  renderWallRateFields(entry);
+  updateWallEntryRateFields();
   updateWallEntryLabels();
   calculate();
 }
@@ -483,9 +528,16 @@ function updateWallEntryLabels() {
 }
 
 function getWallEntries() {
+  const optionalRate = input => input.value === '' ? null : Math.max(0, parseFloat(input.value) || 0);
   return Array.from(document.querySelectorAll('#wallEntries .wall-entry')).map(entry => ({
     len: Math.max(0, parseFloat(entry.querySelector('.wall-length').value) || 0),
-    hgt: Math.max(0, parseFloat(entry.querySelector('.wall-height').value) || 0)
+    hgt: Math.max(0, parseFloat(entry.querySelector('.wall-height').value) || 0),
+    rateSqft: optionalRate(entry.querySelector('.wall-rate-sqft')),
+    rateRft: optionalRate(entry.querySelector('.wall-rate-rft')),
+    ratePole: optionalRate(entry.querySelector('.wall-rate-pole')),
+    rateSlab: optionalRate(entry.querySelector('.wall-rate-slab')),
+    rateItemLabour: optionalRate(entry.querySelector('.wall-rate-item-labour')),
+    rateLabour: optionalRate(entry.querySelector('.wall-rate-labour'))
   }));
 }
 
@@ -505,49 +557,122 @@ function calculate() {
   let base = 0;
   let materialText = '';
   const breakdownRows = [];
+  const wallPriceLines = [];
 
   if (mode === 'sqft') {
-    const rate = number('rateSqft');
-    base = area * rate;
-    materialText = `${area.toLocaleString('en-IN')} sq. ft. @ ${money(rate)}/sq.ft.`;
-    breakdownRows.push(['Precast Compound Wall (Supply & Erection)', `${dimensions} (${area} sq.ft.)`, `${money(rate)}/sq.ft.`, base]);
+    const defaultRate = number('rateSqft');
+    const hasCustomRates = walls.some(wall => wall.rateSqft !== null);
+    base = hasCustomRates
+      ? walls.reduce((total, wall) => total + wall.len * wall.hgt * (wall.rateSqft ?? defaultRate), 0)
+      : area * defaultRate;
+    materialText = hasCustomRates
+      ? `${area.toLocaleString('en-IN')} sq. ft. (section-specific rates)`
+      : `${area.toLocaleString('en-IN')} sq. ft. @ ${money(defaultRate)}/sq.ft.`;
+    if (hasCustomRates) {
+      walls.forEach((wall, index) => {
+        if (wall.len <= 0 || wall.hgt <= 0) return;
+        const rate = wall.rateSqft ?? defaultRate;
+        const amount = wall.len * wall.hgt * rate;
+        breakdownRows.push([`Precast Compound Wall (Wall section ${index + 1})`, `${wall.len} ft × ${wall.hgt} ft (${wall.len * wall.hgt} sq.ft.)`, `${money(rate)}/sq.ft.`, amount]);
+        wallPriceLines.push(`Wall section ${index + 1}: ${wall.len * wall.hgt} sq.ft. @ ${money(rate)}/sq.ft. = ${money(amount)}`);
+      });
+    } else {
+      breakdownRows.push(['Precast Compound Wall (Supply & Erection)', `${dimensions} (${area} sq.ft.)`, `${money(defaultRate)}/sq.ft.`, base]);
+    }
   } else if (mode === 'rft') {
-    const rate = number('rateRft');
-    base = len * rate;
-    materialText = `${len} R.ft. @ ${money(rate)}/R.ft.`;
-    breakdownRows.push([`Precast Compound Wall (${walls.length > 1 ? 'multiple heights' : hgt + ' ft height'})`, `${dimensions} (${len} Running Ft)`, `${money(rate)}/R.ft.`, base]);
+    const defaultRate = number('rateRft');
+    const hasCustomRates = walls.some(wall => wall.rateRft !== null);
+    base = hasCustomRates
+      ? walls.reduce((total, wall) => total + wall.len * (wall.rateRft ?? defaultRate), 0)
+      : len * defaultRate;
+    materialText = hasCustomRates
+      ? `${len} R.ft. (section-specific rates)`
+      : `${len} R.ft. @ ${money(defaultRate)}/R.ft.`;
+    if (hasCustomRates) {
+      walls.forEach((wall, index) => {
+        if (wall.len <= 0) return;
+        const rate = wall.rateRft ?? defaultRate;
+        const amount = wall.len * rate;
+        breakdownRows.push([`Precast Compound Wall (Wall section ${index + 1})`, `${wall.len} R.ft. × ${wall.hgt} ft height`, `${money(rate)}/R.ft.`, amount]);
+        wallPriceLines.push(`Wall section ${index + 1}: ${wall.len} R.ft. @ ${money(rate)}/R.ft. = ${money(amount)}`);
+      });
+    } else {
+      breakdownRows.push([`Precast Compound Wall (${walls.length > 1 ? 'multiple heights' : hgt + ' ft height'})`, `${dimensions} (${len} Running Ft)`, `${money(defaultRate)}/R.ft.`, base]);
+    }
   } else if (mode === 'itemized') {
     const spacing = number('poleSpacing') || 7;
     const slabH = number('slabHeight') || 1;
-    const rPole = number('ratePole');
-    const rSlab = number('rateSlab');
-    const rLab = number('rateItemLabour');
+    const defaultPoleRate = number('ratePole');
+    const defaultSlabRate = number('rateSlab');
+    const defaultLabourRate = number('rateItemLabour');
+    const hasCustomRates = walls.some(wall => wall.ratePole !== null || wall.rateSlab !== null || wall.rateItemLabour !== null);
     if (walls.some(wall => wall.len > 0 && wall.hgt > 0)) {
       let totalPoles = 0;
       let totalSlabs = 0;
-      walls.forEach(wall => {
-        if (wall.len <= 0 || wall.hgt <= 0) return;
+      let poleCost = 0;
+      let slabCost = 0;
+      let labCost = 0;
+      walls.forEach((wall, index) => {
+        const rPole = wall.ratePole ?? defaultPoleRate;
+        const rSlab = wall.rateSlab ?? defaultSlabRate;
+        const rLab = wall.rateItemLabour ?? defaultLabourRate;
+        const wallLabourCost = wall.len * rLab;
+        labCost += wallLabourCost;
+        if (wall.len <= 0) return;
+        if (wall.hgt <= 0) {
+          if (hasCustomRates) {
+            breakdownRows.push([`Installation & Erection Labour (Wall section ${index + 1})`, `${wall.len} R.ft.`, `${money(rLab)}/R.ft.`, wallLabourCost]);
+            wallPriceLines.push(`Wall section ${index + 1}: labour = ${money(wallLabourCost)}`);
+          }
+          return;
+        }
         const bays = Math.ceil(wall.len / spacing);
-        totalPoles += bays + 1;
-        totalSlabs += bays * Math.ceil(wall.hgt / slabH);
+        const poles = bays + 1;
+        const slabs = bays * Math.ceil(wall.hgt / slabH);
+        const wallPoleCost = poles * rPole;
+        const wallSlabCost = slabs * rSlab;
+        totalPoles += poles;
+        totalSlabs += slabs;
+        poleCost += wallPoleCost;
+        slabCost += wallSlabCost;
+        if (hasCustomRates) {
+          breakdownRows.push([`RCC Precast Poles (Wall section ${index + 1})`, `${poles} Nos.`, money(rPole), wallPoleCost]);
+          breakdownRows.push([`RCC Precast Slabs (Wall section ${index + 1})`, `${slabs} Nos.`, money(rSlab), wallSlabCost]);
+          breakdownRows.push([`Installation & Erection Labour (Wall section ${index + 1})`, `${wall.len} R.ft.`, `${money(rLab)}/R.ft.`, wallLabourCost]);
+          wallPriceLines.push(`Wall section ${index + 1}: ${poles} poles + ${slabs} slabs + labour = ${money(wallPoleCost + wallSlabCost + wallLabourCost)}`);
+        }
       });
-      const poleCost = totalPoles * rPole;
-      const slabCost = totalSlabs * rSlab;
-      const labCost = len * rLab;
+      if (!hasCustomRates) labCost = len * defaultLabourRate;
       base = poleCost + slabCost + labCost;
       materialText = `${totalPoles} Poles + ${totalSlabs} Slabs`;
-      breakdownRows.push(['RCC Precast Poles', `${totalPoles} Nos.`, money(rPole), poleCost]);
-      breakdownRows.push(['RCC Precast Slabs', `${totalSlabs} Nos.`, money(rSlab), slabCost]);
-      breakdownRows.push(['Installation & Erection Labour', `${len} R.ft.`, `${money(rLab)}/R.ft.`, labCost]);
+      if (!hasCustomRates) {
+        breakdownRows.push(['RCC Precast Poles', `${totalPoles} Nos.`, money(defaultPoleRate), poleCost]);
+        breakdownRows.push(['RCC Precast Slabs', `${totalSlabs} Nos.`, money(defaultSlabRate), slabCost]);
+        breakdownRows.push(['Installation & Erection Labour', `${len} R.ft.`, `${money(defaultLabourRate)}/R.ft.`, labCost]);
+      }
     } else materialText = 'Enter wall length and height';
   } else if (mode === 'labour') {
     const basis = document.getElementById('labourBasis').value;
-    const rate = number('rateLabourOnly');
+    const defaultRate = number('rateLabourOnly');
     const qty = basis === 'sqft' ? area : len;
     const unit = basis === 'sqft' ? 'sq.ft.' : 'R.ft.';
-    base = qty * rate;
-    materialText = `Labour Only (${qty} ${unit})`;
-    breakdownRows.push(['Precast Wall Erection Labour Charges', `${qty} ${unit}`, `${money(rate)}/${unit}`, base]);
+    const hasCustomRates = walls.some(wall => wall.rateLabour !== null);
+    base = hasCustomRates
+      ? walls.reduce((total, wall) => total + (basis === 'sqft' ? wall.len * wall.hgt : wall.len) * (wall.rateLabour ?? defaultRate), 0)
+      : qty * defaultRate;
+    materialText = hasCustomRates ? `Labour Only (${qty} ${unit}, section-specific rates)` : `Labour Only (${qty} ${unit})`;
+    if (hasCustomRates) {
+      walls.forEach((wall, index) => {
+        const wallQty = basis === 'sqft' ? wall.len * wall.hgt : wall.len;
+        if (wallQty <= 0) return;
+        const rate = wall.rateLabour ?? defaultRate;
+        const amount = wallQty * rate;
+        breakdownRows.push([`Precast Wall Erection Labour (Wall section ${index + 1})`, `${wallQty} ${unit}`, `${money(rate)}/${unit}`, amount]);
+        wallPriceLines.push(`Wall section ${index + 1}: ${wallQty} ${unit} @ ${money(rate)}/${unit} = ${money(amount)}`);
+      });
+    } else {
+      breakdownRows.push(['Precast Wall Erection Labour Charges', `${qty} ${unit}`, `${money(defaultRate)}/${unit}`, base]);
+    }
   }
 
   const transportStatus = transport > 0 ? 'Applicable' : 'Not applicable';
@@ -564,7 +689,7 @@ function calculate() {
   document.getElementById('outTransport').innerText = money(transport);
   document.getElementById('outGst').innerText = money(gstAmt);
   document.getElementById('outTotal').innerText = money(grandTotal);
-  return { len, hgt, area, walls, dimensions, mode, materialText, base, transport, transportStatus, gstPct, gstAmt, subTotal, grandTotal, breakdownRows };
+  return { len, hgt, area, walls, dimensions, mode, materialText, base, transport, transportStatus, gstPct, gstAmt, subTotal, grandTotal, breakdownRows, wallPriceLines };
 }
 
 async function saveAndPrint() {
@@ -648,6 +773,7 @@ function shareWhatsApp() {
     ...(site ? [`Site: ${site}`] : []),
     `Wall Sections: ${calc.dimensions} = ${calc.area} sq.ft.`,
     `Details: ${calc.materialText}`,
+    ...calc.wallPriceLines,
     `Base Amount: ${money(calc.base)}`,
     ...(calc.transport > 0 ? [`Transport: ${money(calc.transport)}`] : []),
     ...(calc.gstAmt > 0 ? [`GST (${calc.gstPct}%): ${money(calc.gstAmt)}`] : []),
